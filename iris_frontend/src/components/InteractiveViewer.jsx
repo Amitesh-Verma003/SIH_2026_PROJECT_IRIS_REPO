@@ -17,26 +17,19 @@ import {
   ArrowRight,
   Info,
   Calendar,
-  Check,
   Cpu,
   Zap,
-  AlertCircle,
-  Loader2,
-  Building2,
-  PhoneCall,
-  Navigation,
-  HeartPulse,
-  Clock,
-  Send,
-  ExternalLink,
-  Stethoscope,
-  BadgeCheck
+  AlertCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import FundusCanvas from './FundusCanvas';
 import NearestOphthalmologistMap from './NearestOphthalmologistMap';
 import { FUNDUS_PRESETS } from '../assets/fundus-data';
-import { getNearestHealthcareCenters } from '../assets/referralData';
+import {
+  getNearestHealthcareCenters,
+  resolveNearestHealthcareCenters,
+  detectCurrentUserLocation,
+} from '../assets/referralData';
 import { checkIsRetinalImage } from '../utils/retinaValidator';
 import { renderPresetFundusBlob } from '../utils/presetRenderer';
 import { createScreeningSession, addFundusImage } from '../api/screenings';
@@ -89,10 +82,78 @@ export default function InteractiveViewer({
     isLiveModelInference: Boolean(liveInferenceResult),
   };
 
-  // Localized Referral Centers Resolution based on District & State
+  // Localized Referral Centers Resolution based on Live User Location + District Fallback
   const userDistrict = currentUser?.district || (activeData.phcLocation?.includes('Varanasi') ? 'Varanasi' : 'Ghaziabad');
   const userState = currentUser?.state || 'Uttar Pradesh';
-  const nearestCenters = getNearestHealthcareCenters(userDistrict, userState);
+  const [userCoords, setUserCoords] = useState(currentUser?.coords || null);
+  const [isLocatingLocation, setIsLocatingLocation] = useState(false);
+  const [locationError, setLocationError] = useState(null);
+  const [nearestCenters, setNearestCenters] = useState(() =>
+    getNearestHealthcareCenters(userDistrict, userState, currentUser?.coords || null)
+  );
+
+  // Sync nearest centers whenever coordinates, district, or state change
+  useEffect(() => {
+    let cancelled = false;
+    resolveNearestHealthcareCenters({
+      lat: userCoords?.lat ?? null,
+      lng: userCoords?.lng ?? null,
+      accuracy: userCoords?.accuracy ?? null,
+      district: userDistrict,
+      state: userState,
+    }).then((resolved) => {
+      if (!cancelled && resolved) {
+        setNearestCenters(resolved);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userCoords?.lat, userCoords?.lng, userCoords?.accuracy, userDistrict, userState]);
+
+  const applyDetectedLocation = useCallback((coords) => {
+    setUserCoords(coords);
+    try {
+      const raw = localStorage.getItem('iris_ai_user');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        localStorage.setItem('iris_ai_user', JSON.stringify({ ...parsed, coords }));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleDetectLiveLocation = useCallback(async () => {
+    setIsLocatingLocation(true);
+    setLocationError(null);
+    try {
+      const coords = await detectCurrentUserLocation();
+      applyDetectedLocation(coords);
+    } catch (err) {
+      setLocationError(err.message || 'Could not acquire GPS location; using district fallback.');
+    } finally {
+      setIsLocatingLocation(false);
+    }
+  }, [applyDetectedLocation]);
+
+  // Automatically request current GPS location on Studio load if not yet captured
+  useEffect(() => {
+    if (currentUser?.coords) return;
+    let cancelled = false;
+    detectCurrentUserLocation()
+      .then((coords) => {
+        if (!cancelled) applyDetectedLocation(coords);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLocationError(err.message || 'Could not acquire GPS location; using district fallback.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.coords, applyDetectedLocation]);
 
   // Proactive backend connectivity & model metadata check
   const checkBackendHealth = useCallback(() => {
@@ -708,9 +769,18 @@ export default function InteractiveViewer({
 
             </div>
 
-            {/* 2. NEAREST OPHTHALMOLOGIST & HOSPITAL MAP INTEGRATION */}
+            {/* 2. NEAREST GOVT OPHTHALMOLOGIST & AYUSH HEALTH CENTRE MAP INTEGRATION */}
             <NearestOphthalmologistMap
               ophthalmologist={nearestCenters.ophthalmologist}
+              ayushCenter={nearestCenters.ayushCenter}
+              userLocation={nearestCenters.userLocation}
+              googleMapsNearbyHospitalsUrl={nearestCenters.googleMapsNearbyHospitalsUrl}
+              googleMapsNearbyAyushUrl={nearestCenters.googleMapsNearbyAyushUrl}
+              isLocating={isLocatingLocation}
+              locationError={locationError}
+              onRefreshLocation={handleDetectLiveLocation}
+              ayushAssigned={ayushAssigned}
+              onToggleAyushAssigned={() => setAyushAssigned(!ayushAssigned)}
               patientName={activeData.patientName}
               patientId={activeData.patientId}
               icdrGrade={activeData.gradeName}
@@ -720,111 +790,6 @@ export default function InteractiveViewer({
                 setReferralToken(token);
               }}
             />
-
-            {/* 3. COMPLEMENTARY AYUSH HEALTH & WELLNESS CENTRE (Integrative Post-Triage Support) */}
-            <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3 text-left animate-in fade-in duration-300">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-xl bg-emerald-50 text-emerald-700">
-                    <HeartPulse className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 tracking-tight">
-                      Nearest AYUSH Health &amp; Wellness Centre (AHWC)
-                    </h4>
-                    <p className="text-[10px] text-slate-500 font-medium">
-                      Ayushman Arogya Mandir • Holistic Microvascular Support &amp; Glycemic Rehabilitation
-                    </p>
-                  </div>
-                </div>
-
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-mono font-bold">
-                  <BadgeCheck className="w-3 h-3 text-emerald-600" />
-                  <span>National AYUSH Mission</span>
-                </span>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50/70 via-teal-50/30 to-slate-50 border border-emerald-200/90 shadow-xs flex flex-col justify-between space-y-3">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold font-mono uppercase tracking-wider text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md">
-                      <HeartPulse className="w-3 h-3 text-emerald-700" />
-                      <span>{nearestCenters.ayushCenter.type}</span>
-                    </span>
-                    <span className="text-[11px] font-mono font-bold text-emerald-800 bg-white px-2 py-0.5 rounded-md border border-emerald-200 shadow-2xs">
-                      {nearestCenters.ayushCenter.distance} • {nearestCenters.ayushCenter.eta}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h5 className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">
-                      {nearestCenters.ayushCenter.name}
-                    </h5>
-                    <p className="text-[11px] text-slate-600 font-semibold mt-0.5">
-                      {nearestCenters.ayushCenter.doctor}
-                    </p>
-                    <p className="text-[10px] text-slate-500">{nearestCenters.ayushCenter.designation}</p>
-                  </div>
-
-                  <div className="text-[11px] text-slate-600 flex items-start gap-1.5 pt-1">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0 mt-0.5" />
-                    <span className="leading-tight">{nearestCenters.ayushCenter.address}</span>
-                  </div>
-
-                  {nearestCenters.ayushCenter.services && (
-                    <div className="flex flex-wrap gap-1 pt-1">
-                      {nearestCenters.ayushCenter.services.slice(0, 3).map((s, i) => (
-                        <span key={i} className="text-[9px] font-mono bg-white/90 text-emerald-800 px-1.5 py-0.5 rounded border border-emerald-200">
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-2 border-t border-emerald-100/80 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-emerald-600" />
-                    <span>OPD: 08:00 AM - 04:00 PM</span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={nearestCenters.ayushCenter.googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nearestCenters.ayushCenter.name)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white text-emerald-700 border border-emerald-200 shadow-2xs hover:bg-emerald-50 flex items-center gap-1 transition-all"
-                    >
-                      <Navigation className="w-3 h-3 text-emerald-600" />
-                      <span>Maps</span>
-                      <ExternalLink className="w-2.5 h-2.5 text-slate-400" />
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => setAyushAssigned(!ayushAssigned)}
-                      className={`py-1.5 px-3 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer shadow-xs ${
-                        ayushAssigned
-                          ? 'bg-teal-700 text-white shadow-teal-700/20'
-                          : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
-                      }`}
-                    >
-                      {ayushAssigned ? (
-                        <>
-                          <Check className="w-3 h-3" />
-                          <span>Assigned to AYUSH</span>
-                        </>
-                      ) : (
-                        <>
-                          <HeartPulse className="w-3 h-3" />
-                          <span>Assign Integrative Care</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
 
           </div>
 

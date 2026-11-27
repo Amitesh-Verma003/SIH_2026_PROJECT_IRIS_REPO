@@ -360,6 +360,30 @@ export default function ReportModal({ isOpen, onClose, reportData }) {
                     <div className="text-[11px] text-slate-600 font-mono pt-1">
                       Emergency / Tele-Consult: <strong className="text-blue-700">{centers.ophthalmologist.phone}</strong>
                     </div>
+                    {(centers.ophthalmologist.googleMapsUrl || centers.ophthalmologist.directionsUrl) && (
+                      <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-bold">
+                        {centers.ophthalmologist.googleMapsUrl && (
+                          <a
+                            href={centers.ophthalmologist.googleMapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-700 hover:underline"
+                          >
+                            Open Hospital on Google Maps ↗
+                          </a>
+                        )}
+                        {centers.ophthalmologist.directionsUrl && (
+                          <a
+                            href={centers.ophthalmologist.directionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-indigo-700 hover:underline"
+                          >
+                            Get Directions ↗
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Nearest AYUSH Health & Wellness Centre */}
@@ -385,6 +409,30 @@ export default function ReportModal({ isOpen, onClose, reportData }) {
                     <div className="text-[11px] text-slate-600 font-mono pt-1">
                       Integrative Care Contact: <strong className="text-emerald-700">{centers.ayushCenter.phone}</strong>
                     </div>
+                    {(centers.ayushCenter.googleMapsUrl || centers.ayushCenter.directionsUrl) && (
+                      <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-bold">
+                        {centers.ayushCenter.googleMapsUrl && (
+                          <a
+                            href={centers.ayushCenter.googleMapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-700 hover:underline"
+                          >
+                            Open AYUSH Centre on Google Maps ↗
+                          </a>
+                        )}
+                        {centers.ayushCenter.directionsUrl && (
+                          <a
+                            href={centers.ayushCenter.directionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-700 hover:underline"
+                          >
+                            Get Directions ↗
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

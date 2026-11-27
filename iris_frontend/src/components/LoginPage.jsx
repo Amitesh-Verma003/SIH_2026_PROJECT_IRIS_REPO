@@ -92,6 +92,7 @@ export default function LoginPage({ onLoginSuccess }) {
   // Auto-Location State
   const [isLocating, setIsLocating] = useState(false);
   const [locationStatus, setLocationStatus] = useState(null); // { type: 'success' | 'error', text: '' }
+  const [detectedCoords, setDetectedCoords] = useState(null);
 
   const otpInputsRef = useRef([]);
 
@@ -213,6 +214,11 @@ export default function LoginPage({ onLoginSuccess }) {
 
         const districts = INDIAN_STATES_DISTRICTS[detectedState] || [];
         setDistrictsList(districts);
+        setDetectedCoords({
+          lat: Number(latitude.toFixed(6)),
+          lng: Number(longitude.toFixed(6)),
+          accuracy: Math.round(accuracy),
+        });
         setFormData(prev => ({
           ...prev,
           state: detectedState,
@@ -365,6 +371,7 @@ export default function LoginPage({ onLoginSuccess }) {
           patientId: formData.patientId.trim() || 'vyom1234',
           role: 'Tele-Ophthalmologist / Clinician',
           loginTime: new Date().toISOString(),
+          coords: detectedCoords,
           backendPatientId, // UUID from DB, or null if offline
           backendFacilityId, // UUID from DB, or null if offline
         };

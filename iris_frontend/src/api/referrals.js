@@ -21,10 +21,31 @@ export function updateReferral(referralId, data) {
 }
 
 /**
- * Fetch nearest empaneled ophthalmologist & tertiary eye hospital profile.
+ * Fetch nearest govt hospital with ophthalmologist (supports live GPS lat/lng or district fallback).
  */
-export function getNearestOphthalmologist(district = 'Varanasi') {
-  return get(`/referrals/nearest-ophthalmologist?district=${encodeURIComponent(district)}`);
+export function getNearestOphthalmologist(districtOrOptions = 'Varanasi') {
+  const opts = typeof districtOrOptions === 'string'
+    ? { district: districtOrOptions }
+    : (districtOrOptions || {});
+  const params = new URLSearchParams();
+  if (opts.district) params.set('district', opts.district);
+  if (opts.state) params.set('state', opts.state);
+  if (opts.lat !== null && opts.lat !== undefined) params.set('lat', String(opts.lat));
+  if (opts.lng !== null && opts.lng !== undefined) params.set('lng', String(opts.lng));
+  return get(`/referrals/nearest-ophthalmologist?${params.toString()}`);
+}
+
+/**
+ * Fetch BOTH nearest Govt Hospital with Ophthalmologist and nearest AYUSH Health Centre
+ * resolved from the user's current coordinates (or district fallback), with Google Maps URLs.
+ */
+export function getNearestHealthcareCentersApi({ lat = null, lng = null, district = 'Varanasi', state = null } = {}) {
+  const params = new URLSearchParams();
+  if (lat !== null && lat !== undefined) params.set('lat', String(lat));
+  if (lng !== null && lng !== undefined) params.set('lng', String(lng));
+  if (district) params.set('district', district);
+  if (state) params.set('state', state);
+  return get(`/referrals/nearest-centers?${params.toString()}`);
 }
 
 /**

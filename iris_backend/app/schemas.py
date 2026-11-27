@@ -468,6 +468,7 @@ class NearestOphthalmologistOut(BaseModel):
     designation: str
     type: str
     distance: str
+    distance_km: Optional[float] = None
     eta: str
     lat: float
     lng: float
@@ -478,6 +479,50 @@ class NearestOphthalmologistOut(BaseModel):
     facilities: list[str] = Field(default_factory=list)
     turnaround_time: Optional[str] = None
     google_maps_url: str
+    directions_url: Optional[str] = None
+    is_govt: bool = True
+    exact_coords: bool = True
+    source: str = "directory"
+
+
+class AyushCenterOut(BaseModel):
+    name: str
+    doctor: str
+    designation: str
+    type: str
+    distance: str
+    distance_km: Optional[float] = None
+    eta: str
+    lat: float
+    lng: float
+    address: str
+    phone: str
+    empanelment: Optional[str] = None
+    services: list[str] = Field(default_factory=list)
+    operating_hours: Optional[str] = None
+    google_maps_url: str
+    directions_url: Optional[str] = None
+    is_govt: bool = True
+    exact_coords: bool = True
+    source: str = "directory"
+
+
+class UserLocationOut(BaseModel):
+    lat: float
+    lng: float
+    district: Optional[str] = None
+    state: Optional[str] = None
+    display_name: Optional[str] = None
+    google_maps_url: str
+    source: str
+
+
+class NearestHealthcareCentersOut(BaseModel):
+    user_location: UserLocationOut
+    ophthalmologist: NearestOphthalmologistOut
+    ayush_center: AyushCenterOut
+    google_maps_nearby_hospitals_url: str
+    google_maps_nearby_ayush_url: str
 
 
 class ReferralNotifyRequest(BaseModel):
